@@ -1,4 +1,4 @@
-"""Local speech detection, language identification and English translation."""
+"""Detect speech and language locally. Decode Whisper only on fallback."""
 
 import json
 import os
@@ -13,10 +13,11 @@ from faster_whisper import WhisperModel
 from faster_whisper.vad import get_speech_timestamps
 
 
-def caption(model, samples):
+def detect(model, samples):
     if not get_speech_timestamps(samples, threshold=0.4, min_speech_duration_ms=120):
-        return {"text": ""}
+        return {}, ()
 
+    # Keep the lazy decoder for this window until Swift requests a translation.
     segments, info = model.transcribe(
         samples,
         task="translate",
@@ -25,11 +26,7 @@ def caption(model, samples):
         without_timestamps=True,
         condition_on_previous_text=False,
     )
-    # The decoder runs lazily. English goes straight to Parakeet.
-    if info.language == "en" and info.language_probability >= 0.5:
-        return {"english": True}
-    text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.75)
-    return {"text": text.strip()}
+    return {"language": info.language, "confidence": info.language_probability}, segments
 
 
 def main():
@@ -37,12 +34,19 @@ def main():
                          local_files_only=True)
     print("{}", flush=True)
     stream = sys.stdin.buffer
+    segments = ()
     while header := stream.read(4):
         size, = struct.unpack("<I", header)
-        data = stream.read(size)
-        if len(data) != size:
-            break
-        print(json.dumps(caption(model, np.frombuffer(data, dtype="<f4"))), flush=True)
+        if size == 0:
+            text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.75)
+            reply = {"text": text.strip()}
+            segments = ()
+        else:
+            data = stream.read(size)
+            if len(data) != size:
+                break
+            reply, segments = detect(model, np.frombuffer(data, dtype="<f4"))
+        print(json.dumps(reply), flush=True)
 
 
 if __name__ == "__main__":

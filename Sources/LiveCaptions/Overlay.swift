@@ -38,6 +38,20 @@ final class Overlay {
         label.stringValue = ""
     }
 
+    func showCaption(_ text: String) {
+        let line = Self.recentWords(text)
+        guard !line.isEmpty, line != label.stringValue else { return }
+        show(line)
+    }
+
+    nonisolated static func recentWords(_ text: String) -> String {
+        var words = text.split(whereSeparator: \.isWhitespace).suffix(12)
+        while words.count > 1 && words.joined(separator: " ").count > 78 {
+            words = words.dropFirst()
+        }
+        return String(words.joined(separator: " ").suffix(78))
+    }
+
     func show(_ text: String, persistent: Bool = false) {
         guard let screen = NSScreen.main else { return }
         timeout?.cancel()
@@ -66,7 +80,7 @@ final class Overlay {
         panel.orderFrontRegardless()
         if !persistent {
             timeout = Task {
-                try? await Task.sleep(for: .seconds(4))
+                try? await Task.sleep(for: .seconds(3))
                 if !Task.isCancelled { hide() }
             }
         }

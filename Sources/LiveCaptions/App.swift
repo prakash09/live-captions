@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         option("Mac audio · browsers and apps", #selector(useMac), !mic)
         option("Microphone · nearby speech", #selector(useMic), mic)
         menu.addItem(.separator())
-        option("Auto-detect → English", #selector(auto), automatic)
+        option("Auto-detect → English · Cohere", #selector(auto), automatic)
         option("English only · Parakeet", #selector(english), !automatic)
         menu.addItem(.separator())
         option("Larger subtitles", #selector(size), overlay.large)
@@ -92,9 +92,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let stream = Self.windows(frames, rate: rate, automatic: automatic)
                 for try await window in stream {
                     try Task.checkCancellation()
-                    let text = try await recognizer.caption(window)
+                    guard let caption = try await recognizer.caption(window) else { continue }
                     try Task.checkCancellation()
-                    if !text.isEmpty { overlay.show(text) }
+                    let current = (mic ? "Microphone" : "Mac audio") + " · " + caption.engine.rawValue
+                    if status != current { status = current; menu() }
+                    overlay.showCaption(caption.text)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
