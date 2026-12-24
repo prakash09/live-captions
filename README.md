@@ -33,8 +33,14 @@ Keep the project directory and both model caches in place.
 - The local Hugging Face snapshot of `Systran/faster-whisper-base`.
 
 Run `./build.sh` to install the dependencies and build the app.
-Run `swift test -c release` after the build. The tests use real English
-and Spanish speech fixtures from the pinned FluidAudio package.
+Run the tests after the build. Pass the plug-in path explicitly because the
+Command Line Tools can miss TestingMacros on incremental builds.
+
+```sh
+swift test -c release -Xswiftc -plugin-path -Xswiftc "$(dirname "$(xcrun --find swiftc)")/../lib/swift/host/plugins/testing"
+```
+
+The tests use real English and Spanish speech fixtures from the pinned FluidAudio package.
 Run `open "dist/Live Captions.app"` to launch.
 
 The app uses a Core Audio tap for playback. It does not capture video.
